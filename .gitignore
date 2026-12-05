@@ -6,3 +6,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 .DS_Store
+node_modules/
+app/static/
+frontend/*.tsbuildinfo
+frontend/test-results/

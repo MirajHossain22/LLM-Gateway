@@ -41,6 +41,25 @@ curl -s localhost:8000/v1/chat/completions \
 
 Failover demo (second terminal): `make demo`. It kills `mock-a`, then `mock-b`, and shows the `x-gateway-provider` header change.
 
+## Dashboard
+
+The React dashboard includes an overview, searchable providers, team budgets, and a request playground. Build it before starting (or restart) the gateway:
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+Open **http://localhost:8000/** and select **Connect**. Use the `ADMIN_API_KEY` from your `.env` for provider and budget views, and a configured team key (for example `PLATFORM_API_KEY`) for the playground. Keys are held only in tab memory and cleared on reload or disconnect. Start with the `demo` model; other models require confirmation in the UI before sending a request that may incur charges.
+
+For frontend development, run `npm run dev` in `frontend/`; Vite serves http://localhost:5173 and proxies API requests to the gateway on port 8000. The production build writes to ignored `app/static/`, which FastAPI serves at `/`. Locally verified with Node 26.13.0 and npm 11.20.0; use the committed lockfile with `npm ci`. Build the frontend before `docker compose up --build` as well, so the existing Dockerfile copies the generated assets with `app/`.
+
+Dashboard counters cover the current gateway process, not a historical date range. A provider marked **Configured** is not actively health-probed. Budgets use the existing UTC spend windows and placeholder prices. The playground shows non-streaming responses and the last 10 successful requests from the current tab; it is not a persistent request log. Configuration editing stays in `config/gateway.yaml`.
+
+Frontend verification: `cd frontend && npm test && npm run build`. `frontend/browser-smoke.mjs` also exercises the live mock flow using an isolated Chrome session with remote debugging on port 9222 and a running gateway. It reads local demo keys from `.env`, temporarily fails `mock-a`, restores it in `finally`, and writes screenshots under `.venv/screenshots/`. Run it only against the local demo setup. Browser testing adds no npm dependencies.
+
 ## Full stack (Redis + Prometheus + Grafana + Jaeger)
 
 ```bash

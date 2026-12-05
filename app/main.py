@@ -5,10 +5,12 @@ import hmac
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
@@ -21,6 +23,8 @@ from .router import RouteMeta
 from .schemas import ChatRequest
 from .settings import Settings
 from .telemetry import setup_tracing
+
+DASHBOARD_DIR = Path(__file__).resolve().parent / "static"
 
 
 class FailToggle(BaseModel):
@@ -76,6 +80,15 @@ def create_app(settings: Settings | None = None, cfg: GatewayConfig | None = Non
 
     app = FastAPI(title="LLM Gateway", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+
+    if (DASHBOARD_DIR / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=DASHBOARD_DIR / "assets"), name="dashboard-assets")
+
+    @app.get("/", include_in_schema=False)
+    async def dashboard():
+        if not (DASHBOARD_DIR / "index.html").is_file():
+            raise GatewayError(503, "dashboard_not_built", "Build the dashboard: cd frontend && npm ci && npm run build")
+        return FileResponse(DASHBOARD_DIR / "index.html", headers={"cache-control": "no-cache"})
 
     @app.exception_handler(GatewayError)
     async def gateway_error_handler(_: Request, exc: GatewayError) -> JSONResponse:

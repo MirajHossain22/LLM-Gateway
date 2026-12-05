@@ -1,0 +1,74 @@
+# LLM Gateway config. Secrets are NEVER stored here: only the NAME of the env var that holds them.
+
+providers:
+  openai:
+    type: openai                      # any OpenAI-compatible API works (Groq, vLLM, OpenRouter...) via base_url
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    timeout_s: 60
+  anthropic:
+    type: anthropic
+    base_url: https://api.anthropic.com
+    api_key_env: ANTHROPIC_API_KEY
+    timeout_s: 60
+    default_max_tokens: 1024
+  ollama:
+    type: ollama                      # local models, no key needed
+    base_url: http://ollama:11434/v1  # use http://localhost:11434/v1 when running outside docker
+    timeout_s: 120
+  # Fake providers: run the whole demo with ZERO API keys, and "kill" them live via the admin API.
+  mock-a: {type: mock, latency_ms: 80}
+  mock-b: {type: mock, latency_ms: 120}
+  mock-c: {type: mock, latency_ms: 200}
+
+# Virtual models: clients ask for these names; routes are tried in order (primary -> fallbacks).
+# Clients may also use "provider/model" (e.g. "openai/gpt-4o-mini") to bypass the fallback chain.
+# EDIT model IDs to ones your accounts can access.
+models:
+  smart:
+    routes:
+      - {provider: openai, model: gpt-4o}
+      - {provider: anthropic, model: claude-sonnet-5-5}
+      - {provider: ollama, model: llama3.1}
+  fast:
+    routes:
+      - {provider: openai, model: gpt-4o-mini}
+      - {provider: anthropic, model: claude-haiku-5-5}
+      - {provider: ollama, model: llama3.2}
+  demo:
+    routes:
+      - {provider: mock-a, model: demo-1}
+      - {provider: mock-b, model: demo-1}
+      - {provider: mock-c, model: demo-1}
+
+# USD per 1M tokens. These are PLACEHOLDERS: verify against each provider's pricing page.
+# Lookup order: "provider/model", then "provider/*". Unknown models cost 0.
+pricing:
+  openai/gpt-4o: {input_per_mtok: 2.50, output_per_mtok: 10.00}
+  openai/gpt-4o-mini: {input_per_mtok: 0.15, output_per_mtok: 0.60}
+  anthropic/claude-sonnet-5-5: {input_per_mtok: 3.00, output_per_mtok: 15.00}
+  anthropic/claude-haiku-5-5: {input_per_mtok: 1.00, output_per_mtok: 5.00}
+  ollama/*: {input_per_mtok: 0, output_per_mtok: 0}
+  # Deliberately inflated so budgets are visible in a short demo:
+  mock-a/*: {input_per_mtok: 500, output_per_mtok: 1500}
+  mock-b/*: {input_per_mtok: 500, output_per_mtok: 1500}
+  mock-c/*: {input_per_mtok: 500, output_per_mtok: 1500}
+
+resilience:
+  max_attempts_per_route: 2      # tries per provider for 5xx/timeouts (429s fail over immediately)
+  backoff_base_s: 0.2
+  backoff_max_s: 2.0
+  breaker_failure_threshold: 5   # consecutive failures before the circuit opens
+  breaker_recovery_s: 30         # cool-down before one probe request is allowed
+
+teams:
+  - name: platform
+    api_key_env: PLATFORM_API_KEY
+    rate_limit: {requests_per_minute: 120, burst: 30}
+    budget: {daily_usd: 50, monthly_usd: 1000}
+    allowed_models: ["*"]
+  - name: sandbox
+    api_key_env: SANDBOX_API_KEY
+    rate_limit: {requests_per_minute: 10, burst: 5}
+    budget: {daily_usd: 0.25}
+    allowed_models: [fast, demo]

@@ -1,0 +1,16 @@
+[project]
+name = "llm-gateway"
+version = "1.0.0"
+description = "LLM gateway with fallback routing, per-team budgets, rate limits and observability"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["B008", "E501"]  # B008: FastAPI's Depends() in defaults is idiomatic

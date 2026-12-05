@@ -1,0 +1,20 @@
+# Render Blueprint (verify field names against Render's current docs before deploying).
+# Gateway + managed Redis-compatible Key Value store. Set secrets in the Render dashboard.
+services:
+  - type: web
+    name: llm-gateway
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: REDIS_URL
+        fromService: {type: keyvalue, name: gateway-redis, property: connectionString}
+      - {key: PLATFORM_API_KEY, sync: false}
+      - {key: SANDBOX_API_KEY, sync: false}
+      - {key: ADMIN_API_KEY, sync: false}
+      - {key: OPENAI_API_KEY, sync: false}
+      - {key: ANTHROPIC_API_KEY, sync: false}
+  - type: keyvalue
+    name: gateway-redis
+    plan: free
+    ipAllowList: []
